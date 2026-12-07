@@ -1,251 +1,419 @@
+
 #!/data/data/com.termux/files/usr/bin/bash
-# ==========================================
-#   BR RANK GLORY - Termux Auto Setup Script
-# ==========================================
+
+# ==========================================================
+#       SAMI RANK GLORY - FULL TERMUX AUTO SETUP
+#       Python | Git | Modules | Auto Detect | Auto Run
+# ==========================================================
+
+set -Eeuo pipefail
+
+# ---------------- CONFIG ----------------
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOG="$DIR/setup.log"
-: > "$LOG"
+
+mkdir -p "$DIR"
+touch "$LOG"
+
+exec 3>&1
 
 export DEBIAN_FRONTEND=noninteractive
+export PIP_DISABLE_PIP_VERSION_CHECK=1
 
 R='\033[0m'
 B='\033[1m'
-c() { printf '\033[38;5;%sm' "$1"; }
 
-tput civis 2>/dev/null
-trap 'tput cnorm 2>/dev/null; printf "\033[0m\n"' EXIT
-trap 'echo; echo -e "$(c 196)${B}✖ Cancelled by user${R}"; exit 1' INT
-
-# ---------- Rainbow text ----------
-rainbow() {
-  local text="$1" i=0 ch
-  local colors=(196 202 208 214 220 226 190 154 118 82 46 47 48 49 50 51 45 39 33 27 21 57 93 129 165 201 200 199)
-  while IFS= read -r -n1 ch; do
-    [ -z "$ch" ] && ch=" "
-    printf '%b%s' "$(c ${colors[$((i % ${#colors[@]}))]})" "$ch"
-    i=$((i+1))
-  done <<< "$text"
-  printf '%b' "$R"
+c() {
+    printf '\033[38;5;%sm' "$1"
 }
 
+# ---------------- TERMINAL ----------------
 
-# ---------- SAMI Neon Logo ----------
-logo() {
-  clear
+tput civis 2>/dev/null || true
 
-  local lines=(
-"  ███████╗ █████╗ ███╗   ███╗██╗"
-"  ██╔════╝██╔══██╗████╗ ████║██║"
-"  ███████╗███████║██╔████╔██║██║"
-"  ╚════██║██╔══██║██║╚██╔╝██║██║"
-"  ███████║██║  ██║██║ ╚═╝ ██║██║"
-"  ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝"
-  )
-
-  local cols=(196 202 208 226 46 51)
-
-  echo
-  for i in "${!lines[@]}"; do
-    echo -e "${B}$(c ${cols[$i]})${lines[$i]}${R}"
-    sleep 0.08
-  done
-
-  echo
-  echo -ne "  "
-  rainbow "══════════ ⚡ SAMI RANK GLORY ⚡ ══════════"
-  echo
-  echo -e "  $(c 51)◆ PREMIUM TERMUX AUTO SETUP ◆${R}"
-  echo -e "  $(c 245)Created with SAMI Style · Version 2.0${R}"
-  echo
-  sleep 0.3
+cleanup() {
+    tput cnorm 2>/dev/null || true
+    printf '\033[0m\n'
 }
 
-# ---------- SAMI Lightning Spinner ----------
+trap cleanup EXIT
+
+trap 'echo; echo -e "$(c 196)${B}✖ Cancelled${R}"; exit 130' INT
+
+# ---------------- HELPERS ----------------
+
+info() {
+    echo -e "  $(c 51)${B}➜${R} $(c 159)$1${R}"
+}
+
+ok() {
+    echo -e "  $(c 46)${B}✔ $1${R}"
+}
+
+warn() {
+    echo -e "  $(c 226)⚠ $1${R}"
+}
+
+fail() {
+    echo -e "\n  $(c 196)${B}✖ $1${R}"
+    echo -e "  $(c 245)Log: $LOG${R}\n"
+    exit 1
+}
+
+step() {
+    echo
+    echo -e "$(c 51)${B}▶ $1${R}"
+    echo -e "$(c 245)────────────────────────────────────────────${R}"
+}
+
+# ---------------- LOG ----------------
+
+log_run() {
+    "$@" >> "$LOG" 2>&1
+}
+
+# ---------------- SPINNER ----------------
+
 run_task() {
-  local msg="$1"
-  shift
 
-  local frames=(⚡ ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇)
-  local colors=(196 202 208 214 220 226 118 46 51 39 129 201)
-  local i=0
+    local msg="$1"
+    shift
 
-  ( "$@" >> "$LOG" 2>&1 ) &
-  local pid=$!
+    local frames=(⚡ ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇)
+    local colors=(196 202 208 214 220 226 118 46 51)
+    local i=0
+    local rc=0
 
-  while kill -0 "$pid" 2>/dev/null; do
-    local col=${colors[$((i % ${#colors[@]}))]}
-    local frame=${frames[$((i % ${#frames[@]}))]}
+    "$@" >> "$LOG" 2>&1 &
+    local pid=$!
 
-    printf '\r  %b%s%b %b%s%b\033[K' \
-      "$(c "$col")${B}" "$frame" "$R" \
-      "$(c 51)" "$msg" "$R"
+    while kill -0 "$pid" 2>/dev/null; do
 
-    i=$((i+1))
-    sleep 0.08
-  done
+        printf '\r  %b%s%b %b%s%b\033[K' \
+            "$(c "${colors[$((i % ${#colors[@]}))]}")${B}" \
+            "${frames[$((i % ${#frames[@]}))]}" \
+            "$R" \
+            "$(c 51)" "$msg" "$R"
 
-  wait "$pid"
-  local rc=$?
+        i=$((i+1))
+        sleep 0.12
 
-  if [ "$rc" -eq 0 ]; then
-    printf '\r  %b✔ SUCCESS%b %b%s%b\033[K\n' \
-      "$(c 46)${B}" "$R" "$(c 118)" "$msg" "$R"
-  else
-    printf '\r  %b✖ FAILED%b %b%s%b\033[K\n' \
-      "$(c 196)${B}" "$R" "$(c 203)" "$msg" "$R"
-  fi
+    done
 
-  return "$rc"
+    if wait "$pid"; then
+        rc=0
+    else
+        rc=$?
+    fi
+
+    if [ "$rc" -eq 0 ]; then
+        printf '\r  %b✔ SUCCESS%b %b%s%b\033[K\n' \
+            "$(c 46)${B}" "$R" "$(c 118)" "$msg" "$R"
+    else
+        printf '\r  %b✖ FAILED%b %b%s%b\033[K\n' \
+            "$(c 196)${B}" "$R" "$(c 203)" "$msg" "$R"
+    fi
+
+    return "$rc"
 }
 
+# ---------------- LOGO ----------------
 
-# ---------- Verified / skip line ----------
-verified() {   # verified "label" "detail"
-  printf '  %b✔%b %b%s%b %b[verified%s - skipped]%b\n' \
-    "$(c 46)${B}" "$R" "$(c 117)" "$1" "$R" "$(c 245)" "${2:+: $2}" "$R"
-  sleep 0.03
+logo() {
+
+    clear 2>/dev/null || true
+
+    echo
+    echo -e "$(c 196)${B}  ███████╗ █████╗ ███╗   ███╗██╗${R}"
+    echo -e "$(c 202)${B}  ██╔════╝██╔══██╗████╗ ████║██║${R}"
+    echo -e "$(c 208)${B}  ███████╗███████║██╔████╔██║██║${R}"
+    echo -e "$(c 226)${B}  ╚════██║██╔══██║██║╚██╔╝██║██║${R}"
+    echo -e "$(c 46)${B}  ███████║██║  ██║██║ ╚═╝ ██║██║${R}"
+    echo -e "$(c 51)${B}  ╚══════╝╚═╝  ╚═╝╚═╝     ╚═╝╚═╝${R}"
+
+    echo
+    echo -e "$(c 51)${B}  ⚡ SAMI RANK GLORY ⚡${R}"
+    echo -e "$(c 245)  TERMUX AUTO SETUP & RUNNER V3.0${R}"
+    echo
 }
 
-info() { echo -e "  $(c 51)${B}➜${R} $(c 159)$1${R}"; }
-fail() { echo -e "\n  $(c 196)${B}✖ $1${R}\n  $(c 245)Check log: $LOG${R}\n"; exit 1; }
+# ---------------- START ----------------
 
-# ---------- Module table (pip-name:import-name) ----------
-MODS=(
-  "httpx:httpx"
-  "google-play-scraper:google_play_scraper"
-  "pycryptodome:Crypto"
-  "protobuf-decoder:protobuf_decoder"
-  "protobuf:google.protobuf"
-  "requests:requests"
-  "aiohttp:aiohttp"
-  "flask:flask"
-)
+: > "$LOG"
 
-# Prints "pip-name|1or0|version" for every module (one fast Python call)
-scan_modules() {
-  python - "${MODS[@]}" <<'PY' 2>/dev/null
-import sys, importlib.util
-import importlib.metadata as md
-for item in sys.argv[1:]:
-    dist, imp = item.split(":")
-    try:
-        found = importlib.util.find_spec(imp) is not None
-    except Exception:
-        found = False
-    ver = "?"
-    if found:
-        try:
-            ver = md.version(dist)
-        except Exception:
-            pass
-    print(f"{dist}|{1 if found else 0}|{ver}")
-PY
-}
-
-# ============ START ============
 logo
 
-# ---------- 1. Storage permission ----------
-info "Checking storage permission..."
-if [ ! -d "$HOME/storage" ]; then
-  echo -e "  $(c 226)⚠ Permission not granted! Requesting now, please tap 'Allow'...${R}"
-  termux-setup-storage
-  for t in $(seq 1 30); do
-    [ -d "$HOME/storage" ] && break
-    printf '\r  %b⏳ Waiting for permission... (%ss)%b\033[K' "$(c 214)" "$t" "$R"
-    sleep 1
-  done
-  echo
-fi
+# ==========================================================
+# 0. DIRECTORY
+# ==========================================================
+
+step "[0/6] Workspace"
+
+info "Script directory: $DIR"
+
+cd "$DIR" || fail "Cannot enter script directory"
+
+ok "Workspace ready"
+
+# ==========================================================
+# 1. STORAGE
+# ==========================================================
+
+step "[1/6] Storage Permission"
+
 if [ -d "$HOME/storage" ]; then
-  verified "Storage permission" "granted"
+
+    ok "Storage permission already configured"
+
 else
-  echo -e "  $(c 208)⚠ Storage permission not found, continuing anyway...${R}"
-fi
-echo
 
-# ---------- 2. Python ----------
-NEED_UPDATE=0
-if command -v python >/dev/null 2>&1 && python -c "import sys" >/dev/null 2>&1; then
-  PYV="$(python --version 2>&1 | awk '{print $2}')"
-  verified "Python" "v$PYV"
-else
-  NEED_UPDATE=1
-  run_task "Installing Python..." \
-    bash -c 'pkg update -y && pkg install -y python' \
-    || fail "Python installation failed"
-  command -v python >/dev/null 2>&1 || fail "Python not found after installation"
-fi
+    if command -v termux-setup-storage >/dev/null 2>&1; then
 
-# ---------- 3. Scan modules ----------
-declare -A OK VER
-while IFS='|' read -r d s v; do
-  OK["$d"]="$s"; VER["$d"]="$v"
-done < <(scan_modules)
+        info "Requesting storage permission..."
 
-MISSING=0
-for item in "${MODS[@]}"; do
-  d="${item%%:*}"
-  [ "${OK[$d]:-0}" = "1" ] || MISSING=$((MISSING+1))
-done
-[ "$MISSING" -gt 0 ] && NEED_UPDATE=1
+        termux-setup-storage || true
 
-# ---------- 4. Update (only if something is missing) ----------
-if [ "$NEED_UPDATE" -eq 1 ]; then
-  run_task "Updating packages..." \
-    bash -c 'apt-get update -y && apt-get -y -o Dpkg::Options::=--force-confold upgrade' \
-    || fail "Package update failed"
+        sleep 2
 
-  if [ "$MISSING" -gt 0 ]; then
-    if ! python -m pip --version >/dev/null 2>&1; then
-      run_task "Installing pip..." bash -c 'pkg install -y python-pip' \
-        || fail "pip installation failed"
-    fi
-    if ! command -v clang >/dev/null 2>&1; then
-      run_task "Installing build tools..." \
-        bash -c 'pkg install -y clang make libffi openssl rust binutils' \
-        || fail "Build tools installation failed"
-    fi
-  fi
-else
-  verified "Package update" "not needed"
-fi
-echo
+        if [ -d "$HOME/storage" ]; then
+            ok "Storage configured"
+        else
+            warn "Storage permission not confirmed"
+        fi
 
-# ---------- 5. Install / verify modules one by one ----------
-total=${#MODS[@]}
-n=0
-for item in "${MODS[@]}"; do
-  n=$((n+1))
-  d="${item%%:*}"
-  imp="${item##*:}"
-  if [ "${OK[$d]:-0}" = "1" ]; then
-    verified "[$n/$total] $d" "v${VER[$d]}"
-  else
-    run_task "[$n/$total] Installing $d..." \
-      python -m pip install --upgrade "$d" \
-      || fail "Failed to install $d"
-    if python -c "import $imp" >>"$LOG" 2>&1; then
-      echo -e "      $(c 46)${B}✔ $d verified after install${R}"
     else
-      fail "$d installed but could not be imported"
+
+        warn "Storage command unavailable"
+
     fi
-  fi
-done
 
-echo
-echo -ne "  "; rainbow "══════════ ✅ ALL $total MODULES VERIFIED ✅ ══════════"; echo
-echo
-
-# ---------- 6. Run main.py ----------
-cd "$DIR" || fail "Could not enter the script folder"
-if [ ! -f "main.py" ]; then
-  fail "main.py not found in this folder ($DIR)"
 fi
 
-info "Launching main.py..."
-sleep 1
-tput cnorm 2>/dev/null
+# ==========================================================
+# 2. PYTHON AND GIT
+# ==========================================================
+
+step "[2/6] Python Environment"
+
+command -v pkg >/dev/null 2>&1 || fail "Termux pkg unavailable"
+
+if ! command -v python >/dev/null 2>&1; then
+
+    run_task "Installing Python..." \
+        pkg install -y python \
+        || fail "Python installation failed"
+
+else
+
+    ok "Python: $(python --version 2>&1)"
+
+fi
+
+if ! command -v git >/dev/null 2>&1; then
+
+    run_task "Installing Git..." \
+        pkg install -y git \
+        || fail "Git installation failed"
+
+else
+
+    ok "Git already installed"
+
+fi
+
+# Never upgrade pip in Termux.
+
+if python -m pip --version >> "$LOG" 2>&1; then
+    ok "Termux pip available"
+else
+    run_task "Installing Termux pip..." \
+        pkg install -y python-pip \
+        || fail "pip installation failed"
+fi
+
+# ==========================================================
+# 3. MODULES
+# ==========================================================
+
+step "[3/6] Python Modules"
+
+MODULES=(
+    "httpx:httpx"
+    "aiohttp:aiohttp"
+    "requests:requests"
+    "pycryptodome:Crypto"
+    "protobuf:google.protobuf"
+    "protobuf-decoder:protobuf_decoder"
+    "google-play-scraper:google_play_scraper"
+    "colorama:colorama"
+    "flask:flask"
+)
+
+for item in "${MODULES[@]}"; do
+
+    pkg_name="${item%%:*}"
+    import_name="${item##*:}"
+
+    if python -c "import $import_name" >> "$LOG" 2>&1; then
+
+        ok "$pkg_name already installed"
+
+    else
+
+        run_task "Installing $pkg_name..." \
+            python -m pip install --no-cache-dir "$pkg_name" \
+            || warn "$pkg_name installation failed"
+
+        if python -c "import $import_name" >> "$LOG" 2>&1; then
+            ok "$pkg_name verified"
+        else
+            warn "$pkg_name import verification failed"
+        fi
+
+    fi
+
+done
+
+# ==========================================================
+# 4. APPLICATION DIRECTORY DETECTION
+# ==========================================================
+
+step "[4/6] Application Detection"
+
+SEARCH_DIRS=(
+    "$DIR"
+    "$DIR/GG-GLORY-SAMI"
+    "$DIR/GLORY-BOT"
+    "$HOME/GG-GLORY-SAMI"
+    "$HOME/glory/GLORY-BOT"
+)
+
+APP_DIR=""
+RUN_FILE=""
+
+for folder in "${SEARCH_DIRS[@]}"; do
+
+    [ -d "$folder" ] || continue
+
+    if [ -f "$folder/main.py" ]; then
+
+        APP_DIR="$folder"
+        RUN_FILE="main.py"
+        break
+
+    elif [ -f "$folder/app.py" ]; then
+
+        APP_DIR="$folder"
+        RUN_FILE="app.py"
+        break
+
+    elif [ -f "$folder/bot.py" ]; then
+
+        APP_DIR="$folder"
+        RUN_FILE="bot.py"
+        break
+
+    fi
+
+done
+
+if [ -z "$APP_DIR" ]; then
+
+    fail "No main.py, app.py or bot.py found"
+
+fi
+
+cd "$APP_DIR" || fail "Cannot enter application directory"
+
+ok "Application found: $RUN_FILE"
+
+info "Application directory: $APP_DIR"
+
+# ==========================================================
+# 5. REQUIREMENTS
+# ==========================================================
+
+step "[5/6] Requirements"
+
+if [ -f "$APP_DIR/requirements.txt" ]; then
+
+    info "Installing project requirements..."
+
+    if python -m pip install --no-cache-dir \
+        -r "$APP_DIR/requirements.txt" >> "$LOG" 2>&1; then
+
+        ok "Requirements installed"
+
+    else
+
+        fail "Requirements installation failed. Check setup.log"
+
+    fi
+
+else
+
+    warn "requirements.txt not found"
+
+fi
+
+# ==========================================================
+# PROTOBUF VERIFICATION
+# ==========================================================
+
+info "Checking Protobuf runtime..."
+
+if python -c "from google.protobuf import runtime_version" >> "$LOG" 2>&1; then
+
+    ok "Protobuf runtime compatible"
+
+else
+
+    warn "Protobuf runtime does not expose runtime_version"
+
+    info "Check generated *_pb2.py compatibility"
+
+fi
+
+# ==========================================================
+# 6. RUN APPLICATION
+# ==========================================================
+
+step "[6/6] Starting Application"
+
+cd "$APP_DIR" || fail "Application directory unavailable"
+
+[ -f "$RUN_FILE" ] || fail "$RUN_FILE not found"
+
 echo
-python main.py
+echo -e "$(c 51)${B}════════════════════════════════════════════${R}"
+echo -e "$(c 46)${B}          ⚡ STARTING SAMI GLORY ⚡          ${R}"
+echo -e "$(c 51)${B}════════════════════════════════════════════${R}"
+echo
+
+info "Python: $(python --version)"
+info "Application: $RUN_FILE"
+info "Directory: $APP_DIR"
+info "Log: $LOG"
+
+echo
+
+tput cnorm 2>/dev/null || true
+
+# Preserve application output and log it.
+set +e
+python -u "$RUN_FILE" 2>&1 | tee -a "$LOG"
+APP_STATUS=${PIPESTATUS[0]}
+set -e
+
+echo
+
+if [ "$APP_STATUS" -eq 0 ]; then
+    ok "Application finished successfully"
+else
+    fail "Application exited with code $APP_STATUS"
+fi
+
+echo
+echo -e "$(c 51)${B}════════════════════════════════════════════${R}"
+echo
